@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Design Studio | Upload</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f8fafc; color: #1e293b; }
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+        .file-drop-area {
+            border: 2px dashed #cbd5e1;
+            transition: all 0.2s ease-in-out;
+        }
+        .file-drop-area:hover { border-color: #3b82f6; background: #f0f9ff; }
+        
+        /* Cropper customizations */
+        .cropper-view-box, .cropper-face { border-radius: 4px; }
+        .cropper-line { background-color: #3b82f6; }
+        .cropper-point { background-color: #3b82f6; width: 8px; height: 8px; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center py-12 px-4">
+
+    <div id="cropperModal" class="fixed inset-0 bg-slate-900/95 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl overflow-hidden shadow-2xl max-w-4xl w-full">
+            <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-800">Crop Design</h3>
+                    <p class="text-xs text-slate-500">Drag handles to adjust width and height as you wish</p>
+                </div>
+                <button type="button" onclick="closeCropper()" class="text-slate-400 hover:text-slate-600">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12" stroke-width="2" stroke-linecap="round"/></svg>
+                </button>
+            </div>
+
+            <div class="p-6">
+                <div class="bg-slate-200 rounded-xl overflow-hidden h-[50vh] flex items-center justify-center">
+                    <img id="cropperImage" src="" class="block max-w-full">
+                </div>
+                
+                <div class="flex flex-wrap gap-3 mt-6 p-4 bg-slate-50 rounded-2xl justify-center">
+                    <button type="button" onclick="cropper.setAspectRatio(NaN)" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-xs font-bold shadow-md shadow-blue-100">Free Mode</button>
+                    <button type="button" onclick="cropper.setAspectRatio(1)" class="px-4 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-600">1:1 Square</button>
+                    <button type="button" onclick="cropper.setAspectRatio(16/9)" class="px-4 py-2 bg-white border border-slate-200 rounded-lg text-xs font-bold text-slate-600">16:9 Wide</button>
+                    <div class="w-px h-8 bg-slate-200 mx-2"></div>
+                    <button type="button" onclick="cropper.rotate(-90)" class="p-2 bg-white rounded-lg border border-slate-200 hover:text-blue-600 transition-colors">↺</button>
+                    <button type="button" onclick="cropper.rotate(90)" class="p-2 bg-white rounded-lg border border-slate-200 hover:text-blue-600 transition-colors">↻</button>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 border-t border-slate-100 flex justify-end gap-3 bg-slate-50">
+                <button type="button" onclick="closeCropper()" class="px-6 py-2.5 text-slate-500 font-semibold hover:bg-slate-100 rounded-xl transition-colors">Cancel</button>
+                <button type="button" id="saveCrop" class="px-8 py-2.5 bg-slate-900 text-white font-bold rounded-xl hover:bg-blue-600 transition-all">Apply Crop</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-2xl w-full mx-auto">
+        <header class="text-center mb-10">
+            <span class="text-blue-600 font-bold text-xs uppercase tracking-widest px-3 py-1 bg-blue-50 rounded-full">New Concept</span>
+            <h1 class="text-4xl font-extrabold text-slate-900 mt-4 tracking-tight">Design Workspace</h1>
+        </header>
+
+        <form id="designForm" method="post" enctype="multipart/form-data" class="glass-panel rounded-[2rem] shadow-2xl p-8 md:p-10 space-y-8">
+            {% csrf_token %}
+
+            <div class="space-y-2">
+                <label class="text-sm font-bold text-slate-700">Project Title <span class="text-red-500">*</span></label>
+                <input type="text" name="title" required 
+                    placeholder="Enter a descriptive title..."
+                    class="w-full px-5 py-4 rounded-2xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:ring-4 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all">
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="space-y-2">
+                    <label class="text-sm font-bold text-slate-700">Main View</label>
+                    <div class="file-drop-area relative rounded-2xl h-48 flex flex-col items-center justify-center text-center cursor-pointer overflow-hidden">
+                        <input type="file" id="file_1" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer z-10" onchange="initCropper(this, 'preview_1', 'data_1')">
+                        <div id="preview_1" class="absolute inset-0 p-2 pointer-events-none flex flex-col items-center justify-center">
+                            <svg class="w-10 h-10 text-slate-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            <span class="text-xs font-semibold text-slate-400">Click to Select & Crop</span>
+                        </div>
+                        <input type="hidden" name="image_1_cropped" id="data_1">
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-sm font-bold text-slate-700">Alternative Angle</label>
+                    <div class="file-drop-area relative rounded-2xl h-48 flex flex-col items-center justify-center text-center cursor-pointer overflow-hidden">
+                        <input type="file" id="file_2" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer z-10" onchange="initCropper(this, 'preview_2', 'data_2')">
+                        <div id="preview_2" class="absolute inset-0 p-2 pointer-events-none flex flex-col items-center justify-center">
+                            <svg class="w-10 h-10 text-slate-300 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            <span class="text-xs font-semibold text-slate-400">Click to Select & Crop</span>
+                        </div>
+                        <input type="hidden" name="image_2_cropped" id="data_2">
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <label class="text-sm font-bold text-slate-700">Description</label>
+                <textarea name="description" rows="4" 
+                    placeholder="Describe the design philosophy behind this work..."
+                    class="w-full px-5 py-4 rounded-2xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:ring-4 focus:ring-blue-100 focus:border-blue-500 outline-none transition-all resize-none"></textarea>
+            </div>
+
+
+            <div class="space-y-1">
+                <label class="text-sm font-semibold text-slate-700 ml-1">Reference Link</label>
+                <div class="relative">
+                    <span class="absolute left-4 top-3.5 text-slate-400">🔗</span>
+                    <input type="url" name="link" placeholder="https://behance.net/..."
+                        class="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-200 ...">
+                </div>
+            </div>
+            <button type="submit" class="w-full py-5 bg-slate-900 text-white rounded-[1.25rem] font-bold text-lg hover:bg-blue-600 hover:scale-[1.02] active:scale-[0.98] transition-all shadow-xl shadow-slate-200">
+                Publish Design Concept
+            </button>
+        </form>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+    <script>
+        let cropper;
+        let currentPreviewId;
+        let currentDataInputId;
+        const modal = document.getElementById('cropperModal');
+        const cropperImg = document.getElementById('cropperImage');
+
+        // Triggered when file is selected
+        function initCropper(input, previewId, dataInputId) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                currentPreviewId = previewId;
+                currentDataInputId = dataInputId;
+                
+                reader.onload = function(e) {
+                    cropperImg.src = e.target.result;
+                    modal.classList.remove('hidden');
+                    modal.classList.add('flex');
+                    
+                    if (cropper) cropper.destroy();
+                    
+                    cropper = new Cropper(cropperImg, {
+                        aspectRatio: NaN, // Free-form cropping
+                        viewMode: 2,
+                        autoCropArea: 0.8,
+                        background: false
+                    });
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        // Apply the crop
+        document.getElementById('saveCrop').addEventListener('click', () => {
+            const canvas = cropper.getCroppedCanvas();
+            const preview = document.getElementById(currentPreviewId);
+            const dataInput = document.getElementById(currentDataInputId);
+            
+            // Show preview
+            const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+            preview.innerHTML = `<img src="${croppedDataUrl}" class="h-full w-full object-contain rounded-xl">`;
+            
+            // Set hidden field value for Django
+            dataInput.value = croppedDataUrl;
+            
+            closeCropper();
+        });
+
+        function closeCropper() {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+    </script>
+</body>
+</html>
